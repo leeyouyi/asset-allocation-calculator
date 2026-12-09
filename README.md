@@ -14,3 +14,9 @@ python3 scripts/fetch_prices.py prices.json
 
 ## 計算流程
 股數 × 股價 → 市值 → 總資產（含本次投入資金）→ 目前比例 → 目標金額 = 總資產 × 目標 % → 差額 = 買入／賣出金額 → ÷ 股價 = 約幾股
+
+## CI
+每次推送或開 PR 時，GitHub Actions（`.github/workflows/ci.yml`）會跑：
+- `node scripts/check_html.mjs index.html`：檢查網頁內嵌 JavaScript 語法，以及程式用到的元素 id 都存在
+- `ruff check scripts tests`：Python 程式風格與錯誤檢查
+- `python -m unittest discover -s tests`：股價整理邏輯的單元測試（用固定測資，不連網）
