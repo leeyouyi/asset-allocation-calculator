@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "mkdir -p public && cp index.html public/",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/prices.json",
+      "destination": "https://leeyouyi.github.io/asset-allocation-calculator/prices.json"
+    }
+  ]
+}
