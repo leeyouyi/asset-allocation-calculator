@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>資產配置計算機</title>
+<meta name="claude:search" content="資產配置與再平衡計算機。輸入現金金額、各檔股票的持有股數和目標比例，市值自動計算，股價會依代號自動帶入台股收盤價，即時算出目前比例，以及每一項要買入或賣出多少錢、約幾股才能回到目標配置。以兩條百分比堆疊長條對照目前與目標，並列出再平衡建議表；類似投資組合再平衡工具或 rebalancing calculator。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=Noto+Sans+TC:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool, calm, exact, newspaper-graphics standard
+   IDEA a Swiss timetable board: each holding is a row, the rebalance is the departure list
+   PICTURE two full-width 100% bars, now vs target, segments per holding, above the buy/sell list
+   COLOUR white ground, black ink, signal red for buy actions and warnings, one grey; series hues for holdings
+   TYPE Archivo wide 800 for numerals and title + Noto Sans TC for text
+   LAYOUT laptop: inputs left, live result right; phone: title, result, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f1f1f1);--mute:light-dark(#5e5e5e,#a3a3a3);--line:light-dark(#d9d9d9,#2c2c2c);--panel:light-dark(#f4f4f4,#181818);--red:light-dark(#e4002b,#ff4d6a);--cash:light-dark(#8a8a8a,#6d6d6d);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","Archivo",system-ui,sans-serif;overflow-x:clip}
+.num,.big,h1{font-family:"Archivo","Noto Sans TC",sans-serif}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{border-top:10px solid var(--ink);padding-bottom:12px}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800;font-stretch:112%}
+.sub{color:var(--mute);margin:8px 0 0}
+main.band{padding-top:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.res{position:sticky;top:12px}
+h2{font-size:20px;margin:0 0 10px;font-weight:800;border-bottom:3px solid var(--ink);padding-bottom:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;color:var(--mute);font-weight:600;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th.r,td.r{text-align:right}
+input{font:16px/1.2 "Archivo","Noto Sans TC",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:10px 8px;width:100%;min-height:44px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+input.n{text-align:right;font-variant-numeric:tabular-nums}
+input.auto{background:var(--panel);border-style:dashed}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.cashname{font-weight:600;white-space:nowrap;padding-left:4px}
+button{font:600 15px/1 "Noto Sans TC",sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button.pri{background:var(--ink);color:var(--bg)}
+button.x{border:0;min-width:44px;padding:0;color:var(--mute);font-size:20px;background:none}
+button.x:hover{color:var(--red)}
+.bar-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.sum{display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 12px;background:var(--panel);border-radius:4px;flex-wrap:wrap}
+.sum b{font-family:Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.warn{color:var(--red);font-weight:600}
+.extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,12em);gap:12px;align-items:center;margin-top:16px}
+.extra label{font-weight:600}
+.extra small{display:block;color:var(--mute);font-weight:400}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-bottom:18px}
+.kpis div{border-top:1px solid var(--line);padding-top:6px}
+.kpis span{display:block;font-size:13px;color:var(--mute)}
+.big{font-size:clamp(26px,3.4vw,38px);font-weight:800;font-stretch:112%;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px 10px;align-items:center;margin-bottom:10px}
+.bars .lbl{font-size:14px;font-weight:600}
+.track{display:flex;height:44px;gap:2px;background:var(--bg)}
+.seg{height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font:600 13px Archivo,sans-serif;overflow:hidden;white-space:nowrap;transition:flex-basis .35s ease}
+.seg:first-child{border-radius:4px 0 0 4px}.seg:last-child{border-radius:0 4px 4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-bottom:22px}
+.act{font-weight:800;white-space:nowrap}
+.buy{color:var(--red)}
+.sell{color:var(--ink)}
+.hold{color:var(--mute);font-weight:600}
+.money{white-space:nowrap;font-variant-numeric:tabular-nums;font-family:Archivo,sans-serif}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.hint{display:block;font-size:13px;color:var(--mute);margin:2px 0 0 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pstat{font-size:13px;color:var(--mute);margin:8px 0 0}
+.toast{font-size:14px;color:var(--mute);margin-left:4px;align-self:center}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.res{position:static;order:-1}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 3px}.ins th:nth-child(4),.ins td:nth-child(4){width:5.5em}.extra{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.seg{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>資產配置計算機</h1>
+<p class="sub">輸入現金金額、每檔股票的股數和目標比例，右邊會即時算出要買賣多少才能回到目標。</p>
+</div></header>
+<main class="band"><div class="wrap grid">
+<section class="ins" aria-labelledby="h-in">
+<h2 id="h-in">我的持有</h2>
+<div class="scroll"><table>
+<thead><tr><th>項目</th><th class="r">股數／金額</th><th class="r">目標 %</th><th class="r">股價</th><th></th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<div class="sum" id="sum"></div>
+<div class="extra">
+<label for="extra">這次要投入（或提出）的資金<small>投入填正數、提出填負數，沒有就填 0</small></label>
+<input id="extra" class="n k" inputmode="decimal" value="0">
+</div>
+<div class="bar-actions">
+<button id="add" class="pri" type="button">＋ 新增股票</button>
+<button id="even" type="button">股票平均分配</button>
+<button id="reset" type="button">清空</button>
+<button id="sample" type="button">載入範例</button>
+</div>
+<p class="pstat" id="pstat">股價資料載入中…</p>
+<p class="note">股票填持有股數，現金填金額；市值會用股數乘股價自動算。輸入代號後，股價欄會自動填上最近一個交易日的收盤價（虛線框）；改成自己的數字就以你填的為準，清空可還原。資料只存在你這台電腦的瀏覽器裡，別人打開這個網頁看不到你的數字。</p>
+</section>
+<section class="res" aria-labelledby="h-out">
+<h2 id="h-out">再平衡建議</h2>
+<div class="kpis">
+<div><span>總資產（含本次資金）</span><b class="big" id="k-total">0</b></div>
+<div><span>最大偏離</span><b class="big" id="k-dev">0%</b></div>
+</div>
+<div class="bars" role="img" aria-label="目前與目標配置比例對照" id="bars"></div>
+<div class="legend" id="legend"></div>
+<div class="scroll"><table>
+<thead><tr><th>項目</th><th class="r">目前 → 目標</th><th class="r">動作</th><th class="r">約幾股</th></tr></thead>
+<tbody id="out"></tbody>
+</table></div>
+<div class="bar-actions"><button id="copy" type="button">複製建議</button><span class="toast" id="toast" aria-live="polite"></span></div>
+<p class="note" id="samplenote"></p>
+</section>
+</div></main>
+<script>
+{
+const KEY='alloc-v1';
+const SAMPLE={v:2,cash:{amt:200000,tgt:30},extra:0,stocks:[{id:1,name:'0050',sh:5000,tgt:40,price:''},{id:2,name:'2330',sh:150,tgt:30,price:''}],sample:true};
+let st=load();
+let nid=Math.max(0,...st.stocks.map(s=>s.id))+1;
+const $=id=>document.getElementById(id);
+const fmt=n=>'NT$ '+Math.round(n).toLocaleString('zh-TW');
+const pct=n=>(Math.round(n*10)/10).toLocaleString('zh-TW')+'%';
+const num=v=>{const x=parseFloat(String(v).replace(/[,\s]/g,''));return isFinite(x)?x:0};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col=i=>i<8?`var(--s${i+1})`:'var(--cash)';
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.cash&&Array.isArray(d.stocks)&&!d.sample){if(!d.v){d.stocks.forEach(s=>{const a=parseFloat(s.amt),p=parseFloat(s.price);if(s.sh==null)s.sh=a>0&&p>0?Math.round(a/p):''});d.v=2}return d}}catch(e){}return JSON.parse(JSON.stringify(SAMPLE))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function fmtIn(v){if(v==null||!String(v).trim())return '';const x=num(v);return x.toLocaleString('zh-TW',{maximumFractionDigits:4})}
+function inp(id,v,cls,ph,mode){const k=/^(cash-amt|sh-|price-)/.test(id);if(k){cls+=' k';v=fmtIn(v)}return `<input id="${id}" class="${cls}" value="${v===''||v==null?'':esc(v)}" placeholder="${ph}" ${mode?'inputmode="decimal"':''}>`}
+function buildRows(){
+  const c=st.cash;
+  let h=`<tr><td><span class="cashname"><span class="sw" style="background:var(--cash)"></span>現金</span></td><td>${inp('cash-amt',c.amt,'n','現金金額',1)}</td><td>${inp('cash-tgt',c.tgt,'n','0',1)}</td><td></td><td></td></tr>`;
+  h+=st.stocks.map((s,i)=>`<tr data-id="${s.id}"><td><div style="display:flex;align-items:center"><span class="sw" style="background:${col(i)};flex:none"></span>${inp('name-'+s.id,s.name,'','股票代號，例如 2330')}</div><small class="hint" id="hint-${s.id}"></small></td><td>${inp('sh-'+s.id,s.sh,'n','股數',1)}</td><td>${inp('tgt-'+s.id,s.tgt,'n','0',1)}</td><td>${inp('price-'+s.id,s.price,'n','—',1)}</td><td><button class="x" type="button" data-del="${s.id}" aria-label="刪除這一列">×</button></td></tr>`).join('');
+  $('rows').innerHTML=h;
+  $('extra').value=fmtIn(st.extra||0);
+}
+let PX=null;
+const codeOf=s=>String(s||'').trim().toUpperCase().split(/[\s　]/)[0];
+const auto=s=>{const q=PX&&PX.items[codeOf(s)];return q&&isFinite(+q[1])?q:null};
+function hints(){
+  st.stocks.forEach(s=>{const q=auto(s.name),h=$('hint-'+s.id),p=$('price-'+s.id);
+    const px=pxOf(s),mv=px>0&&num(s.sh)>0?'・市值 '+fmt(num(s.sh)*px):'';
+    if(h)h.textContent=q?`${q[0]}・${num(s.price)>0?'手動價 '+num(s.price).toLocaleString('zh-TW')+'（清空還原收盤價）':'收盤 '+(+q[1]).toLocaleString('zh-TW')}${mv}`:(num(s.price)>0?'手動價'+mv:(PX&&s.name?'查不到這個代號的股價，請手動輸入':''));
+    if(p){const man=num(s.price)>0;if(!man&&p!==document.activeElement)p.value=q?fmtIn(q[1]):'';p.classList.toggle('auto',!man&&!!q);p.placeholder='—';p.title=man&&q?'清空即可還原收盤價':''}});
+}
+const pxOf=s=>num(s.price)>0?num(s.price):(auto(s.name)?+auto(s.name)[1]:0);
+function items(){
+  return [{key:'cash',name:'現金',amt:num(st.cash.amt),tgt:num(st.cash.tgt),price:0,c:'var(--cash)'}]
+   .concat(st.stocks.map((s,i)=>({key:s.id,name:s.name||'未命名',tgt:num(s.tgt),price:pxOf(s),sh:num(s.sh),c:col(i)}))).map(x=>(x.key==='cash'||(x.amt=x.sh*x.price),x));
+}
+function calc(){
+  const it=items();
+  const held=it.reduce((a,b)=>a+b.amt,0);
+  const extra=num(st.extra);
+  const total=held+extra;
+  const tsum=it.reduce((a,b)=>a+b.tgt,0);
+  it.forEach(x=>{x.cur=held>0?x.amt/held*100:0;x.goal=total*x.tgt/100;x.diff=x.goal-x.amt});
+  // extra cash lands in cash before trades
+  const cash=it[0];cash.diff=cash.goal-(cash.amt+extra);
+  return {it,held,extra,total,tsum};
+}
+function render(){
+  const {it,held,extra,total,tsum}=calc();
+  const ok=Math.abs(tsum-100)<0.01;
+  $('sum').innerHTML=`<span>目前合計 <b>${fmt(held)}</b></span><span class="${ok?'':'warn'}">目標比例合計 <b>${pct(tsum)}</b>${ok?'':'（要等於 100%）'}</span>`;
+  $('k-total').textContent=fmt(total);
+  const dev=Math.max(0,...it.map(x=>Math.abs(x.cur-x.tgt)));
+  $('k-dev').textContent=pct(dev);
+  const seg=(v,x,t)=>v>0?`<div class="seg" style="flex:0 0 calc(${v}% - 2px);background:${x.c}" title="${esc(x.name)}：${t}">${v>=9?pct(v):''}</div>`:'';
+  const gs=tsum>0?it.map(x=>x.tgt/tsum*100):it.map(()=>0);
+  $('bars').innerHTML=`<span class="lbl">目前</span><div class="track">${held>0?it.map(x=>seg(x.cur,x,pct(x.cur)+'，'+fmt(x.amt))).join(''):''}</div><span class="lbl">目標</span><div class="track">${it.map((x,i)=>seg(gs[i],x,pct(x.tgt)+'，'+fmt(x.goal))).join('')}</div>`;
+  $('legend').innerHTML=it.map(x=>`<span><span class="sw" style="background:${x.c}"></span>${esc(x.name)}</span>`).join('');
+  $('out').innerHTML=!ok?`<tr><td colspan="4" class="warn">目標比例合計是 ${pct(tsum)}，調到剛好 100% 後才會算出買賣金額。</td></tr>`:
+   it.map(x=>{
+     const d=x.diff,a=Math.abs(d);
+     const act=a<1?'<span class="act hold">不用動</span>':x.key==='cash'?`<span class="act ${d>0?'buy':'sell'}">${d>0?'增加':'減少'} ${fmt(a)}</span>`:`<span class="act ${d>0?'buy':'sell'}">${d>0?'買入':'賣出'} ${fmt(a)}</span>`;
+     let sh='—';
+     if(x.price>0&&a>=1){const n=Math.round(a/x.price);sh=`<span class="money">${n.toLocaleString('zh-TW')} 股</span>${n>=1000?`<br><small>${(n/1000).toLocaleString('zh-TW',{maximumFractionDigits:2})} 張</small>`:''}`}
+     return `<tr><td><span class="sw" style="background:${x.c}"></span>${esc(x.name)}</td><td class="r"><span class="money">${pct(x.cur)} → ${pct(x.tgt)}</span></td><td class="r">${act}</td><td class="r">${sh}</td></tr>`}).join('');
+  $('samplenote').textContent=st.sample?'目前顯示的是範例數字，直接改成你自己的就好。':'';
+  hints();
+  save();
+}
+function copyText(){
+  const {it,total,tsum}=calc();
+  if(Math.abs(tsum-100)>=0.01)return '目標比例合計不是 100%';
+  return ['資產配置再平衡建議','總資產：'+fmt(total)].concat(it.map(x=>{const a=Math.abs(x.diff);const v=a<1?'不用動':(x.diff>0?(x.key==='cash'?'增加':'買入'):(x.key==='cash'?'減少':'賣出'))+' '+fmt(a);return `${x.name}：${pct(x.cur)} → ${pct(x.tgt)}，${v}`+(x.price>0&&a>=1?`（約 ${Math.round(a/x.price)} 股）`:'')})).join('\n');
+}
+document.addEventListener('focusin',e=>{const t=e.target;if(t.classList&&t.classList.contains('k'))t.value=t.value.replace(/,/g,'')});
+document.addEventListener('focusout',e=>{const t=e.target;if(!t.classList||!t.classList.contains('k'))return;t.value=fmtIn(t.value);if(t.id.startsWith('price-'))render()});
+$('rows').addEventListener('input',e=>{
+  const t=e.target,id=t.id;st.sample=false;
+  if(id==='cash-amt')st.cash.amt=t.value;else if(id==='cash-tgt')st.cash.tgt=t.value;
+  else{const [f,k]=id.split('-');const s=st.stocks.find(s=>String(s.id)===k);if(s)s[f]=t.value}
+  render();
+});
+$('rows').addEventListener('click',e=>{
+  const b=e.target.closest('[data-del]');if(!b)return;
+  st.stocks=st.stocks.filter(s=>String(s.id)!==b.dataset.del);st.sample=false;buildRows();render();
+});
+$('extra').addEventListener('input',e=>{st.extra=e.target.value;st.sample=false;render()});
+$('add').addEventListener('click',()=>{const id=nid++;st.stocks.push({id,name:'',sh:'',tgt:'',price:''});st.sample=false;buildRows();render();const el=$('name-'+id);if(el)el.focus()});
+$('even').addEventListener('click',()=>{const n=st.stocks.length;if(!n)return;const rest=Math.max(0,100-num(st.cash.tgt));st.stocks.forEach((s,i)=>{s.tgt=Math.round((rest/n)*100)/100});const diff=Math.round((rest-st.stocks.reduce((a,s)=>a+num(s.tgt),0))*100)/100;st.stocks[n-1].tgt=Math.round((num(st.stocks[n-1].tgt)+diff)*100)/100;st.sample=false;buildRows();render()});
+$('reset').addEventListener('click',()=>{st={v:2,cash:{amt:'',tgt:''},extra:0,stocks:[{id:nid++,name:'',sh:'',tgt:'',price:''}],sample:false};buildRows();render()});
+$('sample').addEventListener('click',()=>{st=JSON.parse(JSON.stringify(SAMPLE));nid=3;buildRows();render()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(copyText());$('toast').textContent='已複製'}catch(e){$('toast').textContent='無法複製，請手動選取表格'}setTimeout(()=>$('toast').textContent='',2500)});
+buildRows();render();
+fetch('prices.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+  if(!d||typeof d.items!=='object')throw 0;PX=d;
+  $('pstat').textContent=`股價資料：上市 ${d.twse||'—'}、上櫃 ${d.tpex||'—'} 收盤價，共 ${(+d.count||0).toLocaleString('zh-TW')} 檔（每天早上自動更新）`;render();
+}).catch(()=>{$('pstat').textContent='暫時讀不到自動股價，請手動輸入股價。'});
+}
+</script>
+</body>
+</html>
