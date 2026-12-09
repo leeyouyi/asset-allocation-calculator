@@ -5,14 +5,14 @@
 ## 線上版
 https://leeyouyi.github.io/asset-allocation-calculator/
 
-由 `.github/workflows/ci.yml` 部署：推送到 main 時，以及台北時間週二到週六早上 07:43，先跑完下方 CI 檢查，全部通過才抓最新收盤價並部署。
+由 `.github/workflows/ci.yml` 部署：推送到 main 時，以及台北時間週一到週五 15:13 與 21:13，先跑完下方 CI 檢查，全部通過才抓最新收盤價並部署。
 
 Vercel 版：由 Vercel 連結本 repo，推送到 main 時自動部署（`vercel.json`）。股價 `/prices.json` 轉向讀取 GitHub Pages 上每天更新的那一份，所以兩個網站的股價一致。
 
 ## 檔案
 - `index.html`：計算機網頁（單一檔案，含畫面、計算與圖表）。持股資料存在瀏覽器 localStorage（鍵名 `alloc-v1`）。
 - `prices.json`：台股收盤價（執行時產生，不放進版本控制）。網頁會讀同目錄下的這個檔案。
-- `scripts/fetch_prices.py`：從證交所與櫃買中心 OpenAPI 抓收盤價，產生 `prices.json`。
+- `scripts/fetch_prices.py`：抓證交所每日收盤行情（當天更新）與櫃買中心收盤價，產生 `prices.json`。
 
 ## 更新股價
 ```

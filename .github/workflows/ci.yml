@@ -4,7 +4,8 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: "43 23 * * 1-5" # 台北時間週二到週六 07:43，更新前一個交易日收盤價
+    - cron: "13 7 * * 1-5" # 台北時間週一到週五 15:13，收盤後更新當天收盤價
+    - cron: "13 13 * * 1-5" # 台北時間 21:13 再跑一次，以防下午資料還沒出來
   workflow_dispatch:
 
 permissions:

@@ -19,22 +19,45 @@ class BuildTest(unittest.TestCase):
         self.assertIsNone(fp.price("--"))
         self.assertIsNone(fp.price("0"))
 
+    def test_parse_twse_daily(self):
+        data = {
+            "stat": "OK",
+            "date": "20261209",
+            "tables": [
+                {"title": "價格指數", "fields": ["指數", "收盤指數"], "data": [["發行量加權", "1"]]},
+                {
+                    "fields": ["證券代號", "證券名稱", "成交股數", "收盤價"],
+                    "data": [["00631L", "元大台灣50正2", "1", "24.15"], ["2330", "台積電", "1", "2,130.00"]],
+                },
+            ],
+        }
+        date, rows = fp.parse_twse_daily(data)
+        self.assertEqual(date, "2026-12-09")
+        self.assertEqual(rows[0], ("00631L", "元大台灣50正2", "24.15"))
+        self.assertIsNone(fp.parse_twse_daily({"stat": "很抱歉，沒有符合條件的資料!"}))
+
     def test_build_filters_and_merges(self):
-        twse = [
-            {"Date": "1151208", "Code": "2330", "Name": "台積電", "ClosingPrice": "2130.00"},
-            {"Date": "1151208", "Code": "0050", "Name": "元大台灣50", "ClosingPrice": "91.30"},
-            {"Date": "1151208", "Code": "00679B", "Name": "元大美債20年", "ClosingPrice": "26.35"},
-            {"Date": "1151208", "Code": "030001", "Name": "某權證", "ClosingPrice": "1.00"},
-            {"Date": "1151208", "Code": "1101", "Name": "停牌", "ClosingPrice": ""},
-        ]
-        tpex = [
-            {"Date": "1151209", "SecuritiesCompanyCode": "6488", "CompanyName": "環球晶", "Close": "530.00"},
-            {"Date": "1151209", "SecuritiesCompanyCode": "2330", "CompanyName": "重複", "Close": "1.00"},
-        ]
+        twse = (
+            "2026-12-09",
+            [
+                ("2330", "台積電", "2,130.00"),
+                ("00631L", "元大台灣50正2", "24.15"),
+                ("00679B", "元大美債20年", "26.35"),
+                ("030001", "某權證", "1.00"),
+                ("1101", "停牌", "--"),
+            ],
+        )
+        tpex = fp.tpex_rows(
+            [
+                {"Date": "1151209", "SecuritiesCompanyCode": "6488", "CompanyName": "環球晶", "Close": "530.00"},
+                {"Date": "1151209", "SecuritiesCompanyCode": "2330", "CompanyName": "重複", "Close": "1.00"},
+            ]
+        )
         out = fp.build(twse, tpex)
-        self.assertEqual(out["twse"], "2026-12-08")
+        self.assertEqual(out["twse"], "2026-12-09")
         self.assertEqual(out["tpex"], "2026-12-09")
         self.assertEqual(out["items"]["2330"], ["台積電", 2130.0])
+        self.assertEqual(out["items"]["00631L"], ["元大台灣50正2", 24.15])
         self.assertIn("00679B", out["items"])
         self.assertIn("6488", out["items"])
         self.assertNotIn("030001", out["items"])
