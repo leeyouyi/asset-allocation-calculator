@@ -2,6 +2,11 @@
 
 輸入現金金額、各檔台股的持有股數與目標比例，算出目前比例，以及要買賣多少才能再平衡。
 
+## 線上版
+https://leeyouyi.github.io/asset-allocation-calculator/
+
+由 `.github/workflows/pages.yml` 部署：推送到 main 時，以及台北時間週二到週六早上 07:43 自動抓最新收盤價後重新部署。
+
 ## 檔案
 - `index.html`：計算機網頁（單一檔案，含畫面、計算與圖表）。持股資料存在瀏覽器 localStorage（鍵名 `alloc-v1`）。
 - `prices.json`：台股收盤價（執行時產生，不放進版本控制）。網頁會讀同目錄下的這個檔案。
