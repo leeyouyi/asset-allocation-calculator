@@ -54,10 +54,10 @@ button.x:hover{color:var(--red)}
 .extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,12em);gap:12px;align-items:center;margin-top:16px}
 .extra label{font-weight:600}
 .extra small{display:block;color:var(--mute);font-weight:400}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-bottom:18px}
-.kpis div{border-top:1px solid var(--line);padding-top:6px}
+.kpis{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:24px;margin-bottom:18px;container-type:inline-size}
+.kpis div{border-top:1px solid var(--line);padding-top:6px;overflow:hidden}
 .kpis span{display:block;font-size:13px;color:var(--mute)}
-.big{font-size:clamp(26px,3.4vw,38px);font-weight:800;font-stretch:112%;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.big{display:block;font-size:clamp(18px,6.2cqi,38px);font-weight:800;font-stretch:112%;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bars{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px 10px;align-items:center;margin-bottom:10px}
 .bars .lbl{font-size:14px;font-weight:600}
 .track{display:flex;height:44px;gap:2px;background:var(--bg)}
