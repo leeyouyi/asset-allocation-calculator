@@ -1,6 +1,11 @@
+import http.client
 import importlib.util
+import io
+import json
 import pathlib
+import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location(
     "fetch_prices", pathlib.Path(__file__).resolve().parent.parent / "scripts" / "fetch_prices.py"
@@ -67,3 +72,33 @@ class BuildTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RobustFetchTest(unittest.TestCase):
+    def test_get_retries_incomplete_read(self):
+        calls = []
+
+        def fake(req, timeout):
+            calls.append(1)
+            if len(calls) == 1:
+                raise http.client.IncompleteRead(b"x", 10)
+            return io.BytesIO(b'{"ok": 1}')
+
+        with mock.patch.object(fp.urllib.request, "urlopen", fake), mock.patch.object(fp.time, "sleep"):
+            self.assertEqual(fp.get("http://x", tries=3, wait=0), {"ok": 1})
+        self.assertEqual(len(calls), 2)
+
+    def test_tpex_failure_still_outputs_twse(self):
+        rows = [(f"{1000 + i}", f"股{i}", "10") for i in range(600)] + [("0050", "元大台灣50", "86.15")]
+
+        def boom(url, **k):
+            raise OSError("down")
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(fp, "twse_latest", lambda: ("2026-12-11", rows)), \
+                mock.patch.object(fp, "get", boom):
+            out = pathlib.Path(d) / "p.json"
+            fp.main(["x", str(out)])
+            data = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(data["items"]["0050"][1], 86.15)
+        self.assertEqual(data["tpex"], "")

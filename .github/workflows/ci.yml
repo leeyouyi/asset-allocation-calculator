@@ -67,6 +67,15 @@ jobs:
       - name: 抓台股收盤價
         continue-on-error: true # 抓不到時仍部署網頁，頁面會改成請使用者手動輸入股價
         run: python3 -I scripts/fetch_prices.py _site/prices.json
+      - name: 抓不到時沿用目前線上的股價檔
+        # 避免某次抓取失敗就部署出沒有 prices.json 的網站，讓網頁（含 Vercel 版）整個讀不到股價
+        run: |
+          if [ ! -s _site/prices.json ]; then
+            curl -fsSL --retry 3 "https://leeyouyi.github.io/asset-allocation-calculator/prices.json" -o /tmp/prices.json \
+              && python3 -c "import json,sys; d=json.load(open('/tmp/prices.json')); sys.exit(0 if d.get('items') else 1)" \
+              && cp /tmp/prices.json _site/prices.json \
+              && echo "沿用線上舊股價檔" || echo "線上也沒有可用的股價檔，網頁會請使用者手動輸入"
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
