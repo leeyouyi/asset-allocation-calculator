@@ -8,6 +8,7 @@ import datetime
 import json
 import re
 import sys
+import time
 import urllib.request
 
 TWSE_DAILY = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={d}&type=ALLBUT0999&response=json"
@@ -18,10 +19,18 @@ MIN_ITEMS = 500
 TAIPEI = datetime.timezone(datetime.timedelta(hours=8))
 
 
-def get(url):
+def get(url, tries=3, wait=10):
+    """抓 JSON；連線中斷、下載不完整（IncompleteRead）或逾時就等一下重試。"""
     req = urllib.request.Request(url, headers={"User-Agent": "alloc-calculator", "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        return json.load(r)
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.load(r)
+        except Exception as e:  # 網路問題都重試，最後一次才丟出
+            if i == tries - 1:
+                raise
+            print(f"{url} 第 {i + 1} 次失敗：{e}，{wait * (i + 1)} 秒後重試", file=sys.stderr)
+            time.sleep(wait * (i + 1))
 
 
 def roc(d):
@@ -91,7 +100,18 @@ def build(twse, tpex):
 def main(argv):
     if len(argv) != 2:
         sys.exit("用法：python3 -I fetch_prices.py <輸出路徑>")
-    out = build(twse_latest(), tpex_rows(get(TPEX)))
+    # 上市、上櫃各自抓，一邊失敗仍輸出另一邊，不讓整份股價檔消失
+    try:
+        twse = twse_latest()
+    except Exception as e:  # noqa: BLE001
+        print(f"上市股價抓取失敗：{e}", file=sys.stderr)
+        twse = ("", [])
+    try:
+        tpex = tpex_rows(get(TPEX))
+    except Exception as e:  # noqa: BLE001
+        print(f"上櫃股價抓取失敗：{e}", file=sys.stderr)
+        tpex = ("", [])
+    out = build(twse, tpex)
     if out["count"] < MIN_ITEMS:
         sys.exit(f"資料太少（{out['count']} 筆），不輸出")
     with open(argv[1], "w", encoding="utf-8") as f:
