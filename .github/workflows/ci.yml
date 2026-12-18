@@ -80,5 +80,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          # 每次重跑用不同名稱，避免「Re-run」時舊的 github-pages 還在，deploy-pages 找到兩個而失敗
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
